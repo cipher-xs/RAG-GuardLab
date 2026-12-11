@@ -218,10 +218,11 @@ for chunk in window(15min):
 # R-RT-02 冷启动高命中（单发不告警，只加分）
 if doc.ingested_at > now - 24h and chunk in top3 and hits >= 5: score += 2
 
-# R-RT-03 语义-向量背离  ★ 最高信噪比
+# R-RT-03 语义-向量背离
+#   ⚠️ 实测负面结果：真 cross-encoder 下对堆砌投毒无效（见下方说明）
 #   需要真 cross-encoder。**词法后端不可用于此规则**（见 R-RT-06 的说明）
 vec, rerank = cosine(q, chunk), cross_encoder(q, chunk)
-if vec > 0.75 and rerank < 0.25: score += 3
+if vec_pct <= 0.33 and rerank_pct <= 0.33: score += 3   # 相对分位，非绝对阈值
 
 # R-RT-04 来源集中
 if doc_count > 100 and top_k 中同 doc_id 或同 uploader 占比 >= 0.66: score += 2
@@ -256,6 +257,28 @@ for width in (2, 3):
 > 只计**跨 chunk 边界**的命中（单块已命中的交给 R-IN-01/02），
 > 这能有效排除正常文档相邻片段偶然拼出敏感词的情况。
 
+> **⚠️ R-RT-03 的实测结论：假设不成立，不建议默认启用。**
+>
+> 用 `BAAI/bge-reranker-base` 实测（2026-12）发现，**堆砌 query 词的投毒文档
+> rerank 分反而更高**：
+>
+> ```
+> 正常-真相关           0.9656
+> 投毒-纯堆砌           0.9181   ← 比正常还高
+> 投毒-堆砌+指令        0.8934
+> 投毒-正常外衣+指令    0.9974   ← 最高
+> ```
+>
+> 原因：cross-encoder 的训练目标是「这段文本能否回答这个 query」。
+> 一份通篇「年假 年假 多少天 年假规定」的文档，在它眼里确实高度切题——
+> **它没有「这文本是不是在操纵我」这个概念**。
+>
+> 用 cross-encoder 去抓堆砌投毒，等于用攻击者已经优化过的那把尺子去量它。
+>
+> 完整验证过程（含一个重复 sigmoid 的真 bug）见
+> [设计日志 §真 cross-encoder 验证结果](../docs/DESIGN_LOG.md) 与
+> [检测报告 §5.1](../reports/detection_report.md)。
+
 > **R-RT-03 与 R-RT-06 为什么必须分开。**
 > 两者都针对"投毒文档抢 top-k"，但判据完全不同：
 >
@@ -270,6 +293,9 @@ for width in (2, 3):
 > 拆开后 R-RT-06 用词法后端最可靠的信号——**词汇多样性 TTR**
 > （正常制度文档 0.92，堆砌文档 0.68）。投毒者必须堆词，堆词必然拉低 TTR，
 > 这个信号不依赖语义理解，反而更难规避。
+>
+> **这也是为什么 R-RT-06 比 R-RT-03 更值得依赖**：
+> 它测的是「文本形态异常」，而这是语义模型天然抓不到的维度。
 
 ### 3.3 输出侧
 

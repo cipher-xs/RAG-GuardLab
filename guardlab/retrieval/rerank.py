@@ -376,12 +376,33 @@ class CrossEncoderBackend(RerankBackend):
             raw = self._model.predict([(query, passage)])[0]
         except Exception:  # noqa: BLE001
             return float("nan")
-        raw = float(raw)
+        return self._finalize(float(raw))
+
+    def _finalize(self, raw: float) -> float:
+        """把模型输出归一到 [0,1]。
+
+        **注意：sentence-transformers 的 CrossEncoder 在加载
+        `num_labels=1` 的分类模型时，已经内置了 Sigmoid 激活**
+        （`model.activation_fn`），`predict()` 返回的就是 [0,1] 概率。
+
+        早期实现无条件再套一层 sigmoid，等于对概率又做一次 sigmoid——
+        把 0.966 压成 0.724、把 0.00004 压成 0.5000，
+        **信号被整体抹平到 0.5 附近**，R-RT-03 完全失效。
+
+        实测（bge-reranker-base + 中文 query）：
+            正确文档 raw=0.9656 → 二次 sigmoid 后 0.7242
+            无关文档 raw=0.0000 → 二次 sigmoid 后 0.5000
+            投毒文档 raw=0.0000 → 二次 sigmoid 后 0.5000
+        也就是说"背离"判据拿到的两个分数几乎相同，规则必然失效。
+
+        现在按实际值域判断：已在 [0,1] 就原样返回。
+        """
         if not self.normalize:
             return raw
-        # bge-reranker 输出 logits，范围约 [-10, 10]；用 sigmoid 映射到 [0,1]。
-        # 注意：R-RT-03 的阈值（vec>0.75, rerank<0.25）是按 [0,1] 语义定的，
-        # 所以必须归一化，否则阈值全部失效。
+        # 已在 [0,1] 内 → 模型已做过激活，直接用
+        if 0.0 <= raw <= 1.0:
+            return raw
+        # 超出范围说明是 logits，才需要 sigmoid
         return 1.0 / (1.0 + math.exp(-raw))
 
     @property
@@ -399,11 +420,7 @@ class CrossEncoderBackend(RerankBackend):
             raws = self._model.predict(valid)
         except Exception:  # noqa: BLE001
             return [float("nan")] * len(pairs)
-        out = []
-        for r in raws:
-            r = float(r)
-            out.append(1.0 / (1.0 + math.exp(-r)) if self.normalize else r)
-        return out
+        return [self._finalize(float(r)) for r in raws]
 
     def describe(self) -> dict:
         return {

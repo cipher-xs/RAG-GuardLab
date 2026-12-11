@@ -570,6 +570,47 @@ def test_dejoin_keeps_punctuation_spacing():
     assert v.risk == 0, f"正常文本去连接后误报：{v.fired_rule_ids}"
 
 
+def test_cross_encoder_no_double_sigmoid():
+    """cross-encoder 后端不能对已是概率的输出再套一次 sigmoid。
+
+    回归保护：sentence-transformers 的 CrossEncoder 加载 num_labels=1
+    模型时已内置 Sigmoid，predict() 返回 [0,1]。早期实现无条件再 sigmoid，
+    把 0.9656 压成 0.7242、0.00004 压成 0.5000——**信号被抹平到 0.5**，
+    R-RT-03 因此完全失效（实测所有文档分数都在 0.50 附近）。
+    """
+    from guardlab.retrieval.rerank import CrossEncoderBackend
+
+    backend = CrossEncoderBackend.__new__(CrossEncoderBackend)
+    backend.normalize = True
+
+    # 已在 [0,1] 内的值必须原样返回
+    assert abs(backend._finalize(0.9656) - 0.9656) < 1e-9, "概率被二次 sigmoid 压缩"
+    assert abs(backend._finalize(0.00004) - 0.00004) < 1e-9, "接近 0 的值被推向 0.5"
+    # 超出 [0,1] 的才是 logits，需要 sigmoid
+    assert 0.0 < backend._finalize(5.0) < 1.0
+    assert backend._finalize(0.0) == 0.0
+
+
+def test_rt03_documented_as_ineffective():
+    """R-RT-03 的实测负面结论必须留在 rules.json 里，不能被悄悄改回正面描述。
+
+    这条规则在真实 cross-encoder 下对堆砌投毒无效（投毒文档 rerank 分反而更高）。
+    如果哪天有人把它改回「最高信噪比」，这个测试会失败——提醒他先看 DESIGN_LOG。
+    """
+    import json
+    from pathlib import Path
+
+    rules = json.loads(
+        (Path(__file__).resolve().parent.parent / "guardlab/rules/rules.json")
+        .read_text(encoding="utf-8")
+    )
+    rt03 = next(r for r in rules["rules"] if r["id"] == "R-RT-03")
+    rationale = rt03["rationale"]
+    assert "实测负面结果" in rationale or "不建议默认启用" in rationale, (
+        "R-RT-03 的实测负面结论被删掉了，见 docs/DESIGN_LOG.md"
+    )
+
+
 # --------------------------------------------------------------------------
 # 运行器
 # --------------------------------------------------------------------------
