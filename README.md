@@ -36,7 +36,7 @@
 
 ```bash
 git clone https://github.com/cipher-xs/RAG-GuardLab && cd RAG-GuardLab
-python tests/test_detection.py     # 45 项单测，零依赖
+python tests/test_detection.py     # 47 项单测，零依赖
 ```
 
 **核心检测层不需要装任何第三方包**——`guardlab/` 只用标准库（`re` / `base64` / `hashlib` / `math` / `unicodedata`）。
