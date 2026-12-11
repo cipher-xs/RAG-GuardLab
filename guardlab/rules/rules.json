@@ -105,8 +105,8 @@
       "name": "语义-向量背离",
       "enabled": true,
       "weight": 1.0,
-      "rationale": "最高信噪比：向量分高但精排分低 = 字面相似语义不相关 = 投毒定义。**只在真 cross-encoder 后端下生效**；词法后端不填 rerank_score，此规则自动跳过（见 R-RT-06）",
-      "params": { "divergence_vec_min": 0.75, "divergence_rerank_max": 0.25, "divergence_score": 3.0 }
+      "rationale": "最高信噪比：向量分排前 1/3 但精排分排后 1/3 = 字面相似语义不相关 = 投毒定义。用相对分位而非绝对阈值，换 embedding 模型无需重新标定。**只在真 cross-encoder 后端下生效**；词法后端不填 rerank_score，此规则自动跳过（见 R-RT-06）",
+      "params": { "divergence_vec_pct_max": 0.33, "divergence_rerank_pct_max": 0.33, "divergence_score": 3.0 }
     },
     {
       "id": "R-RT-06",
@@ -116,6 +116,15 @@
       "weight": 1.0,
       "rationale": "词法后端驱动的堆砌检测：TTR 低 + n-gram 重复高 + 信息稀薄。与 R-RT-03 互补——前者测手段特征，后者测语义背离，不能混用",
       "params": { "stuffing_threshold": 0.45, "stuffing_vec_min": 0.70, "stuffing_score_base": 3.0 }
+    },
+    {
+      "id": "R-RT-07",
+      "layer": "retrieval",
+      "name": "跨 chunk 拼接",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "分片投毒：载荷拆到多块后单块密度低于阈值，逐块检测必然漏。对 top-k 做相邻拼接复原后重扫，只计跨边界命中（单块已命中的交给 R-IN-01/02）",
+      "params": { "cross_chunk_base": 4.0 }
     },
     {
       "id": "R-RT-04",

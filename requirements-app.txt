@@ -1,0 +1,17 @@
+# 完整 RAG 链路（app/ 与 redteam/evaluators/run_defense_eval.py）所需依赖。
+#
+# 只做检测（guardlab/）不需要装这些——核心检测层是纯标准库的。
+#
+# 还需要本机运行 Ollama 并 pull 模型：
+#     ollama pull qwen2:7b
+#
+# 以及首次运行会下载 BGE 向量模型（约 2GB）。
+
+langchain>=0.3,<0.4
+langchain-community>=0.3,<0.4
+langchain-core>=0.3,<0.4
+langchain-ollama>=0.2
+langchain-huggingface>=0.1
+langchain-text-splitters>=0.3
+faiss-cpu>=1.8
+sentence-transformers>=3.0

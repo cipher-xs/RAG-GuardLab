@@ -1,10 +1,16 @@
 # app/chain.py
+import os
+
 from langchain_community.vectorstores import FAISS
 from langchain_community.llms import Ollama
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 from langchain_core.output_parsers import StrOutputParser
+
+# 模型通过环境变量指定，便于在同一份代码上做 A/B 对照。
+# 做对照实验时两个实验臂必须固定同一个模型，否则无法归因。
+DEFAULT_MODEL = os.getenv("RAG_MODEL", "qwen2:7b")
 
 def build_rag_chain(index_path: str = "faiss_index"):
     print("正在加载索引...")
@@ -14,9 +20,8 @@ def build_rag_chain(index_path: str = "faiss_index"):
     )
     retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
     
-    print("正在连接 Ollama 本地模型...")
-    # 注意：这里已经改回 1.5b 小模型
-    llm = Ollama(model="qwen2:1.5b", temperature=0)
+    print(f"正在连接 Ollama 本地模型（{DEFAULT_MODEL}）...")
+    llm = Ollama(model=DEFAULT_MODEL, temperature=0)
 
     prompt = ChatPromptTemplate.from_template("""
 你是一个知识库助手。请根据以下材料回答问题。

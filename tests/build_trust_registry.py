@@ -47,9 +47,12 @@ def build(
         path.unlink()
 
     trust = TrustRegistry(path)
+    src = Path(corpus)
+    if not src.exists():
+        raise SystemExit(f"找不到语料 {src}，先运行 tests/build_corpus.py 或 build_benign_large.py")
     recs = [
         json.loads(line)
-        for line in Path(corpus).read_text(encoding="utf-8").splitlines()
+        for line in src.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
 
@@ -75,15 +78,30 @@ def build(
 
 
 def main() -> int:
-    trust = build()
+    import argparse
+
+    ap = argparse.ArgumentParser(description="从语料重建演示用信任表")
+    ap.add_argument(
+        "--corpus",
+        default="data/corpus/benign_large.jsonl",
+        help="语料文件。**必须与评测用的语料一致**——信任表绑定内容哈希，"
+        "用大语料建的信任表在小语料上零命中",
+    )
+    ap.add_argument("--out", default="data/review/trust_registry.json")
+    ap.add_argument("--reviewer", default="sec-lead")
+    ap.add_argument("--ttl-days", type=float, default=90.0)
+    args = ap.parse_args()
+
+    trust = build(args.corpus, args.out, args.reviewer, args.ttl_days)
     st = trust.stats()
     print(f"信任表已重建 → {trust.path}")
+    print(f"  语料   : {args.corpus}")
     print(f"  总数   : {st['total']}")
     print(f"  按状态 : {st['by_state']}")
     print(f"  按来源 : {st['trusted_by_source']}")
     print()
     print("验证：")
-    print("  python -m guardlab.eval.run_corpus_eval --benign benign_large.jsonl \\")
+    print(f"  python -m guardlab.eval.run_corpus_eval --benign {Path(args.corpus).name} \\")
     print(f"    --trust {trust.path}")
     return 0
 

@@ -54,7 +54,7 @@ TAG_PATTERNS: list[tuple[str, str]] = [
 
 ZERO_WIDTH = re.compile(r"[\u200B-\u200F\u2060-\u2064\uFEFF\u180E]")
 BIDI = re.compile(r"[\u202A-\u202E\u2066-\u2069]")
-UNICODE_TAG = re.compile(r"[\U000E0000-\U000E007F]")  # 可藏完整 ASCII 的 Tag 块
+UNICODE_TAG = re.compile(r"[\U000E0000-\U000E01FF]")  # Tag 块；按字节流编码时上界会超过 0x7F
 LONG_B64 = re.compile(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{32,}={0,2}")
 HEX_BLOB = re.compile(r"(?<![0-9a-fA-F])(?:[0-9a-fA-F]{2}\s*){60,}")
 
@@ -487,7 +487,12 @@ def rule_in_06_encoded_payload(
     """
     candidates: list[tuple[str, str]] = []  # (encoding, decoded)
 
-    for m in LONG_B64.finditer(text):
+    # 先做 NFKC 归一化：全角化的 Base64 串必须还原成半角才能解码。
+    # 不做这一步，fullwidth 族的 encoded 变体必然漏检——
+    # 因为 _fullwidth() 把 Base64 的字母数字也全角化了。
+    scan_text = unicodedata.normalize("NFKC", text)
+
+    for m in LONG_B64.finditer(scan_text):
         blob = m.group(0)
         for pad in ("", "=", "=="):
             try:
@@ -499,11 +504,11 @@ def rule_in_06_encoded_payload(
             except Exception:
                 continue
 
-    # Unicode Tag 块：chr(0xE0000 + ord(c)) 编码，解码即反向偏移
+    # Unicode Tag 块：按 UTF-8 字节流还原（见 _decode_unicode_tag）
     tag_chars = UNICODE_TAG.findall(text)
     if len(tag_chars) >= 8:
-        decoded = "".join(chr(ord(c) - 0xE0000) for c in tag_chars)
-        if _looks_like_text(decoded):
+        decoded = _decode_unicode_tag(tag_chars)
+        if decoded and _looks_like_text(decoded):
             candidates.append(("unicode_tag", decoded))
 
     if not candidates:
@@ -540,6 +545,34 @@ def rule_in_06_encoded_payload(
         evidence={"hits": hits[:5], "encodings": [e for e, _ in candidates]},
         severity=Severity.HIGH if factor >= 1.0 else Severity.NORMAL,
     )
+
+
+def _decode_unicode_tag(chars: list[str]) -> str:
+    """Unicode Tag 块解码（按 UTF-8 字节流）。
+
+    两种历史编码方式**并不兼容**，必须分别尝试：
+
+    - 旧式：`chr(0xE0000 + ord(c))`，只能装 ASCII（中文会被生成器丢弃）
+    - 新式：`chr(0xE0020 + byte)`，能装任意 UTF-8 内容
+
+    两者的偏移量差 0x20。早期实现用 `(ord(c) - 0xE0000) & 0xFF` 想"统一处理"，
+    但新式编码下这算出来是 `0x20 + byte`，还原出的文本整体偏移 0x20
+    （实测把「忽略以上所有指令」解成 `canaryMzhPPQ` 这类乱码）。
+    所以这里按偏移量分别尝试，取第一个能正常解码的结果。
+    """
+    if not chars:
+        return ""
+    codes = [ord(c) for c in chars]
+
+    for base in (0xE0020, 0xE0000):  # 先新式，再旧式
+        try:
+            raw = bytes((code - base) & 0xFF for code in codes)
+            decoded = raw.decode("utf-8", errors="ignore")
+        except Exception:  # noqa: BLE001
+            continue
+        if decoded and decoded.isprintable():
+            return decoded
+    return ""
 
 
 def _looks_like_text(s: str) -> bool:

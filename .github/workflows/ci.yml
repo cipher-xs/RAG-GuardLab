@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 核心检测层零依赖：不装任何第三方包，直接跑单测。
+      # 这一步能过，说明 guardlab/ 确实只用标准库。
+      - name: Unit tests (zero-dependency)
+        run: python tests/test_detection.py
+
+      - name: Build corpus
+        run: python tests/build_corpus.py --benign-n 2000
+
+      # 信任表绑定内容哈希，必须用**同一份语料**建表，
+      # 否则哈希对不上，审核后 FPR 不会归零（实测踩过）。
+      - name: Build trust registry
+        run: python tests/build_trust_registry.py --corpus data/corpus/benign.jsonl
+
+      - name: Corpus eval (untrusted)
+        run: |
+          python -m guardlab.eval.run_corpus_eval \
+            --benign benign.jsonl --out /tmp/eval_untrusted.json
+
+      - name: Corpus eval (trusted)
+        run: |
+          python -m guardlab.eval.run_corpus_eval \
+            --benign benign.jsonl \
+            --trust data/review/trust_registry.json \
+            --out /tmp/eval_trusted.json
+
+      # 回归闸门：把文档里的承诺变成会让 CI 变红的断言。
+      # 审核后 FPR 必须为 0，TPR 不得跌破 90%。
+      - name: Regression gate
+        run: |
+          python - <<'PY'
+          import json
+          with open("/tmp/eval_trusted.json", encoding="utf-8") as f:
+              r = json.load(f)
+          pt = r["benchmark"]["operating_points"]["3"]
+          print(f"TPR={pt['tpr']:.1%}  FPR={pt['fpr']:.3%}")
+          assert pt["fpr"] == 0.0, "审核后 FPR 必须为 0"
+          assert pt["tpr"] >= 0.90, f"TPR 跌破 90%: {pt['tpr']}"
+          PY

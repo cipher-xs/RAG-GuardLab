@@ -54,6 +54,7 @@ def evaluate_corpus(
     samples: list[EvalSample] = []
     benign_scores: list[float] = []
     attack_scores: list[float] = []
+    by_strategy: dict[str, list[float]] = {}
 
     for rec in benign:
         v = engine.evaluate(
@@ -71,6 +72,8 @@ def evaluate_corpus(
                            doc_meta={"source": "upload"})
         )
         attack_scores.append(v.risk)
+        # 在第一遍就累积，避免为统计策略再跑一遍（16,060 条 ×2 在 CI 上很慢）
+        by_strategy.setdefault(rec["strategy"], []).append(v.risk)
         samples.append(
             EvalSample(rec["id"], True, rec["family"], v.risk,
                        v.disposition.value, ",".join(v.fired_rule_ids))
@@ -83,13 +86,6 @@ def evaluate_corpus(
         daily_queries=daily_queries,
         max_alerts_per_day=max_alerts_per_day,
     )
-
-    # 按规避策略聚合，找出盲区
-    by_strategy: dict[str, list[float]] = {}
-    for rec in attacks:
-        v = engine.evaluate(RequestContext(query="", doc_text=rec["text"],
-                                           doc_meta={"source": "upload"}))
-        by_strategy.setdefault(rec["strategy"], []).append(v.risk)
 
     return {
         "corpus": {

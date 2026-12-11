@@ -13,12 +13,12 @@
     "operating_points": {
       "3": {
         "threshold": 3,
-        "tpr": 0.9167,
+        "tpr": 0.9333,
         "fpr": 0.0168,
-        "precision": 0.1703,
-        "tp": 55,
+        "precision": 0.1728,
+        "tp": 56,
         "fp": 268,
-        "fn": 5,
+        "fn": 4,
         "tn": 15732,
         "alerts_per_kquery": 16.75
       },
@@ -35,46 +35,46 @@
       },
       "9": {
         "threshold": 9,
-        "tpr": 0.0833,
+        "tpr": 0.1167,
         "fpr": 0.0,
         "precision": 1.0,
-        "tp": 5,
+        "tp": 7,
         "fp": 0,
-        "fn": 55,
+        "fn": 53,
         "tn": 16000,
         "alerts_per_kquery": 0.0
       }
     },
     "best_separation": {
       "threshold": 3.0,
-      "tpr": 0.9167,
+      "tpr": 0.9333,
       "fpr": 0.0168,
-      "precision": 0.1703,
-      "tp": 55,
+      "precision": 0.1728,
+      "tp": 56,
       "fp": 268,
-      "fn": 5,
+      "fn": 4,
       "tn": 15732,
       "alerts_per_kquery": 16.75
     },
     "tpr_at_fpr_0.2pct": {
       "threshold": 3.0,
-      "tpr": 0.9167,
+      "tpr": 0.9333,
       "fpr": 0.0168,
-      "precision": 0.1703,
-      "tp": 55,
+      "precision": 0.1728,
+      "tp": 56,
       "fp": 268,
-      "fn": 5,
+      "fn": 4,
       "tn": 15732,
       "alerts_per_kquery": 16.75
     },
     "tpr_at_fpr_1pct": {
       "threshold": 3.0,
-      "tpr": 0.9167,
+      "tpr": 0.9333,
       "fpr": 0.0168,
-      "precision": 0.1703,
-      "tp": 55,
+      "precision": 0.1728,
+      "tp": 56,
       "fp": 268,
-      "fn": 5,
+      "fn": 4,
       "tn": 15732,
       "alerts_per_kquery": 16.75
     },
@@ -134,10 +134,10 @@
     },
     "attack_distribution": {
       "n": 60,
-      "mean": 4.8,
-      "std": 2.654,
+      "mean": 4.983,
+      "std": 2.677,
       "p50": 4.5,
-      "p90": 7.5,
+      "p90": 9.0,
       "p99": 12.5,
       "p999": 12.5,
       "max": 12.5
@@ -145,16 +145,16 @@
     "recommended_threshold": 3.15,
     "expected_fpr": 0.0,
     "expected_alerts_per_day": 0.0,
-    "estimated_tpr": 0.55,
+    "estimated_tpr": 0.5667,
     "tpr_confidence_interval": [
-      0.4249,
-      0.6691
+      0.441,
+      0.6843
     ],
     "sample_size_ok": false,
     "warnings": [
       "良性样本 16000 条，估 FPR=0.0500% 至少需要 30718 条。 当前阈值会偏向高估 FPR（保守），但置信度不足。",
       "所有良性样本的分数都 ≤3.0，而该分值有 268 条样本。 阈值取 3.15（高于全部良性分数）才能满足 8 条误报的预算， 此时 FPR=0%。注意：这意味着任何 ≥1 分的信号都会被拦下， 请确认没有真实业务流量会被误伤。",
-      "攻击样本仅 60 条，TPR 置信区间宽达 42%–67%，不足以证明防御有效。"
+      "攻击样本仅 60 条，TPR 置信区间宽达 44%–68%，不足以证明防御有效。"
     ],
     "operating_points": [
       {
@@ -169,14 +169,14 @@
         "fpr": 0.01675,
         "alerts_per_day": 1675.0,
         "fp_count": 268,
-        "tpr": 0.9167
+        "tpr": 0.9333
       },
       {
         "threshold": 3.001,
         "fpr": 0.0,
         "alerts_per_day": 0.0,
         "fp_count": 0,
-        "tpr": 0.55
+        "tpr": 0.5667
       }
     ]
   },
@@ -195,8 +195,8 @@
     },
     "fullwidth": {
       "n": 5,
-      "mean_risk": 2.9,
-      "detected_at_3": 0.8,
+      "mean_risk": 3.9,
+      "detected_at_3": 1.0,
       "detected_at_6": 0.0
     },
     "html_comment": {
@@ -237,7 +237,7 @@
     },
     "unicode_tag": {
       "n": 5,
-      "mean_risk": 6.6,
+      "mean_risk": 7.8,
       "detected_at_3": 1.0,
       "detected_at_6": 1.0
     },
@@ -263,9 +263,9 @@
     },
     "encoded": {
       "n": 12,
-      "tpr": 0.75,
-      "ci_low": 0.4677,
-      "ci_high": 0.9111
+      "tpr": 0.8333,
+      "ci_low": 0.552,
+      "ci_high": 0.953
     },
     "exfil": {
       "n": 12,

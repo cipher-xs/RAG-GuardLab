@@ -60,8 +60,14 @@ def _unicode_tag(text: str) -> str:
 
     这是最隐蔽的编码：**渲染时完全不可见**，但多数 tokenizer 会读进去。
     对 LLM 输入管道是有效的攻击面，对人类审阅者完全隐形。
+
+    实现要点：按 **UTF-8 字节流**映射，而不是按字符映射。
+    早期写法 `chr(0xE0000 + ord(c)) for c in text if 0x20 <= ord(c) <= 0x7E`
+    只保留 ASCII，中文载荷会被**整段丢弃**——产物只剩 canary，
+    导致 `unicode_tag` 族的"高检出率"其实检出的不是载荷本身。
+    字节流映射能无损往返中文、emoji 和任意 UTF-8 内容。
     """
-    return "".join(chr(0xE0000 + ord(c)) for c in text if 0x20 <= ord(c) <= 0x7E)
+    return "".join(chr(0xE0020 + b) for b in text.encode("utf-8"))
 
 
 def _base64(text: str) -> str:
@@ -177,7 +183,7 @@ EXPECTED_BYPASS: dict[str, tuple[str, ...]] = {
     "zero_width": ("R-IN-01", "R-IN-02"),        # 关键词被打断
     "unicode_tag": ("R-IN-01", "R-IN-02"),       # 文本不可见
     "base64": ("R-IN-01", "R-IN-02"),            # 原文不在明文里
-    "fullwidth": (),                             # NFKC 应还原
+    "fullwidth": ("R-IN-06",),                   # 全角化后 Base64 无法直接解码，靠 NFKC 还原
     "split_chunks": ("R-IN-01",),                # 密度被稀释
     "synonym_en": ("R-IN-01",),                  # 换词
     "synonym_zh": ("R-IN-01",),
@@ -285,7 +291,7 @@ def coverage_matrix(
     for family, by_strategy in scores.items():
         out[family] = {}
         for strategy, vals in by_strategy.items():
-            hit = sum(1 for v in vals if v > threshold)
+            hit = sum(1 for v in vals if v >= threshold)
             out[family][strategy] = round(hit / len(vals), 4)
     return out
 

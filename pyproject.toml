@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rag-guardlab"
+version = "0.2.0"
+description = "RAG 间接提示注入的四层检测引擎：攻击面建模 → 可观测信号 → TPR@FPR 量化"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "RAG-GuardLab Contributors"}]
+keywords = ["rag", "prompt-injection", "llm-security", "detection", "blue-team"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+# 核心检测层零第三方依赖
+dependencies = []
+
+[project.optional-dependencies]
+app = [
+    "langchain>=0.3,<0.4",
+    "langchain-community>=0.3,<0.4",
+    "langchain-core>=0.3,<0.4",
+    "langchain-ollama>=0.2",
+    "langchain-huggingface>=0.1",
+    "langchain-text-splitters>=0.3",
+    "faiss-cpu>=1.8",
+    "sentence-transformers>=3.0",
+]
+dev = ["pytest>=8.0"]
+
+[project.urls]
+Homepage = "https://github.com/cipher-xs/RAG-GuardLab"
+
+[project.scripts]
+guardlab-review = "guardlab.review.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["guardlab*", "redteam*", "app*"]
+
+[tool.setuptools.package-data]
+"guardlab.rules" = ["*.json"]

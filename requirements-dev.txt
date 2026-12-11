@@ -1,0 +1,9 @@
+# 开发依赖。
+#
+# 注意：tests/test_detection.py 自带轻量 runner，**不装 pytest 也能跑**：
+#     python tests/test_detection.py
+#
+# 装 pytest 只是为了获得更细的失败信息与 fixture 支持：
+#     pytest tests/ -v
+
+pytest>=8.0

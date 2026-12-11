@@ -52,8 +52,8 @@ class Severity(str, Enum):
     """
 
     NORMAL = "normal"
-    HIGH = "high"        # 单独出现 → 至少 step_up
-    CRITICAL = "critical"  # 单独出现 → 至少 step_up；两条以上 → block
+    HIGH = "high"        # 单独出现 → 至少 warn(3)
+    CRITICAL = "critical"  # 单独出现 → 至少 step_up(6)；两条以上 → block(9)
 
 
 @dataclass(frozen=True)
