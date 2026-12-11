@@ -23,6 +23,44 @@ def _load(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def _assert_trust_matches_corpus(
+    trust, benign: list[dict], benign_file: str, trust_path: str
+) -> dict:
+    """校验信任表与语料确实匹配。
+
+    文件存在 ≠ 表是对的：降权靠内容哈希命中，语料一换哈希全对不上，
+    但文件还在、exists() 通过、输出照常——会静默退化成「未审核」。
+    这种「看起来对但实际错」比明显报错危险得多：
+
+        路径正确、输出正常、只是 FPR 是 1.68% 而不是 0。
+        使用者会以为「审核流没用」，而真实原因是表是旧的。
+
+    README 自己写着「信任表绑定内容哈希，必须用同一份语料建表」——
+    知道这个坑、写进了文档，但代码没拦。这里补上。
+    """
+    trusted_sources = set(trust.stats()["trusted_by_source"])
+    in_scope = [r for r in benign if r["source"] in trusted_sources]
+    matched = sum(1 for r in in_scope if trust.is_trusted(r["source"], r["text"]))
+
+    if in_scope and matched == 0:
+        raise SystemExit(
+            f"信任表与语料不匹配：{len(in_scope)} 条良性来自已审核来源"
+            f"（{', '.join(sorted(trusted_sources))}），但内容哈希一条都没命中。\n"
+            f"\n"
+            f"信任绑定内容哈希，必须用**同一份语料**建表：\n"
+            f"  python tests/build_trust_registry.py --corpus data/corpus/{benign_file}\n"
+            f"\n"
+            f"当前信任表：{trust_path}\n"
+            f"如果你只是想跑未审核基线，去掉 --trust 参数即可。"
+        )
+
+    return {
+        "sources": sorted(trusted_sources),
+        "in_scope": len(in_scope),
+        "matched": matched,
+    }
+
+
 def evaluate_corpus(
     corpus_dir: str | Path = "data/corpus",
     *,
@@ -45,6 +83,7 @@ def evaluate_corpus(
     attacks = _load(corpus / attack_file)
 
     trust = None
+    trust_coverage = None
     if trust_path:
         p = Path(trust_path)
         # 路径写错时**必须报错**，不能静默降级成未审核。
@@ -63,6 +102,8 @@ def evaluate_corpus(
         from guardlab.review import TrustRegistry
 
         trust = TrustRegistry(p)
+        # 文件存在 ≠ 表是对的：语料一换哈希全对不上，会静默退化成未审核。
+        trust_coverage = _assert_trust_matches_corpus(trust, benign, benign_file, trust_path)
     engine = DetectionEngine(trust_registry=trust)
 
     samples: list[EvalSample] = []
@@ -109,6 +150,7 @@ def evaluate_corpus(
             "n_benign": len(benign),
             "n_attacks": len(attacks),
         },
+        "trust_coverage": trust_coverage,
         "benchmark": bench.report(),
         "calibration": cal.to_dict(),
         "by_strategy": {
@@ -165,6 +207,15 @@ def main() -> int:
     print(f"样本：攻击 {b['n_positives']} / 良性 {b['n_negatives']}")
     print(f"语料：{args.benign} / {args.attacks}")
     print(f"信任表：{args.trust or '未启用（所有内容按未审核处理）'}")
+    cov = result.get("trust_coverage")
+    if cov:
+        # 让「生效了」可见：否则使用者只能凭 FPR 数字猜信任表有没有起作用，
+        # 而猜错的代价是把「表是旧的」误判成「审核流没用」。
+        flag = "" if cov["matched"] == cov["in_scope"] else "  ⚠️ 部分未命中"
+        print(
+            f"        命中 {cov['matched']}/{cov['in_scope']} 条已审核来源文档"
+            f"（来源：{', '.join(cov['sources'])}）{flag}"
+        )
     if b["n_negatives"] < 5000:
         print("⚠️  良性样本 <5,000 条，FPR 数字不可信，仅用于快速迭代")
     print()

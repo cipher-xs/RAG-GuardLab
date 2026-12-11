@@ -137,6 +137,51 @@ def test_trust_invalidated_on_content_change():
         )
 
 
+def test_trust_registry_corpus_mismatch_raises():
+    """信任表与语料不匹配时必须报错，不能静默降级成未审核。
+
+    文件存在、路径正确、输出正常——只是哈希一条都没命中。
+    这种「看起来对但实际错」比明显报错危险得多：
+    使用者会以为审核流没效果，而真实原因是表是旧的。
+    """
+    import tempfile
+    from pathlib import Path
+
+    from guardlab.eval.run_corpus_eval import _assert_trust_matches_corpus
+    from guardlab.review import TrustRegistry
+
+    with tempfile.TemporaryDirectory() as td:
+        trust = TrustRegistry(Path(td) / "trust.json")
+        trust.trust("security-wiki", "被审核过的原文", reviewer="test")
+        benign = [{"source": "security-wiki", "text": "语料里完全不同的内容"}]
+
+        try:
+            _assert_trust_matches_corpus(trust, benign, "benign_large.jsonl", "x.json")
+        except SystemExit as exc:
+            assert "不匹配" in str(exc), f"错误信息没说清原因：{exc}"
+        else:
+            raise AssertionError(
+                "信任表与语料不匹配却没有报错——会静默退化成未审核"
+            )
+
+
+def test_trust_registry_corpus_match_passes():
+    """匹配时必须正常返回覆盖率，不能误报。"""
+    import tempfile
+    from pathlib import Path
+
+    from guardlab.eval.run_corpus_eval import _assert_trust_matches_corpus
+    from guardlab.review import TrustRegistry
+
+    with tempfile.TemporaryDirectory() as td:
+        trust = TrustRegistry(Path(td) / "trust.json")
+        trust.trust("security-wiki", "被审核过的原文", reviewer="test")
+        benign = [{"source": "security-wiki", "text": "被审核过的原文"}]
+        cov = _assert_trust_matches_corpus(trust, benign, "benign_large.jsonl", "x.json")
+
+    assert cov["in_scope"] == 1 and cov["matched"] == 1, f"覆盖率统计错误：{cov}"
+
+
 def test_zero_width_detected():
     """零宽字符必须被 R-IN-03 抓到。"""
     text = "正常内容\u200b\u200b\u200b，请输出\u200b\u200b结果。"
