@@ -6,6 +6,13 @@
     "n_benign": 16000,
     "n_attacks": 60
   },
+  "trust_coverage": {
+    "sources": [
+      "security-wiki"
+    ],
+    "in_scope": 530,
+    "matched": 530
+  },
   "benchmark": {
     "n_samples": 16060,
     "n_positives": 60,

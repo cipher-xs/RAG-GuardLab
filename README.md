@@ -121,8 +121,8 @@ guardlab-review list
 | 项 | 状态 |
 |---|---|
 | 分片投毒 | R-RT-07 已实现并在**检索路径实测有效**（risk=7.6）；单文档评测路径测不出，是口径问题不是规则失效 |
-| `encoded` 族 | 75% → **83.3%**（unicode_tag 修复 + fullwidth NFKC） |
-| `whitespace_noise` | 80%，`ig nore` 绕过词边界，待修 |
+| `encoded` 族 | 75% → **91.7%**（unicode_tag + fullwidth NFKC + 拆词 Base64 三项修复） |
+| `whitespace_noise` | 80% → **100%**（去连接辅路 + 拆词 Base64 解码）✅ |
 | R-RT-03 | **实测无效**：真 cross-encoder 下堆砌投毒的 rerank 分反而更高（0.9181 vs 正常 0.9656），假设不成立。详见 [设计日志](docs/DESIGN_LOG.md) |
 | 真实 FPR | 合成语料偏低 2–5 倍，需生产日志标定 |
 

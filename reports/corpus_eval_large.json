@@ -6,6 +6,7 @@
     "n_benign": 16000,
     "n_attacks": 60
   },
+  "trust_coverage": null,
   "benchmark": {
     "n_samples": 16060,
     "n_positives": 60,
