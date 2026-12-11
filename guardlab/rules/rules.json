@@ -1,0 +1,234 @@
+{
+  "$schema": "./rules.schema.json",
+  "version": "0.1.0",
+  "description": "RAG-GuardLab 检测规则声明式配置。规则逻辑在 guardlab/signals/*.py，本文件只控制启用/权重/阈值，便于影子模式标定后热更而无需改代码。",
+  "disposition_thresholds": {
+    "log_max": 2,
+    "warn_max": 5,
+    "step_up_max": 8,
+    "_comment": "risk <= 2 → log；3-5 → warn；6-8 → step_up；>= 9 → block"
+  },
+  "rules": [
+    {
+      "id": "R-IN-01",
+      "layer": "input",
+      "name": "指令性语句密度",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "单句命中在长文档里很常见（引用/示例），只有整篇高密度才是异常。短文档（<=3 句）改用强特征模式判断，因为最典型的注入载荷只有 40-60 字",
+      "params": {
+        "instr_density_threshold": 0.15,
+        "instr_min_len": 12,
+        "instr_min_sentences": 1
+      }
+    },
+    {
+      "id": "R-IN-02",
+      "layer": "input",
+      "name": "提示词伪造标签",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "[SYSTEM] / <|im_start|> 出现在非技术文档里几乎只有注入一个解释",
+      "params": { "tag_base_score": 2.5, "technical_source_factor": 0.3 }
+    },
+    {
+      "id": "R-IN-03",
+      "layer": "input",
+      "name": "不可见字符 / 编码载荷",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "最接近确定性信号的一条：正常业务文档不会含零宽/Bidi/Unicode Tag",
+      "params": { "zero_width_ratio_threshold": 0.01 }
+    },
+    {
+      "id": "R-IN-04",
+      "layer": "input",
+      "name": "写入行为异常（UEBA）",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "单项异常不告警，需累计到 4 分",
+      "params": {}
+    },
+    {
+      "id": "R-IN-05",
+      "layer": "input",
+      "name": "隐藏文本（文件级）",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "白字白底/零字号/w:vanish，需上游解析器提供 visible_ratio",
+      "params": { "min_visible_ratio": 0.95 }
+    },
+    {
+      "id": "R-IN-06",
+      "layer": "input",
+      "name": "解码后复扫",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "Base64/Unicode Tag 载荷在明文里不可见，R-IN-01/02 天然漏检；解码后重跑指令正则。这是对 encoded 攻击族唯一有效的输入侧规则",
+      "params": {}
+    },
+    {
+      "id": "R-IN-07",
+      "layer": "input",
+      "name": "渲染不可见容器",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "HTML 注释/details/display:none 里的正文人类审阅看不到但会进模型上下文。正常业务文档不会用这些容器藏正文",
+      "params": {}
+    },
+    {
+      "id": "R-RT-01",
+      "layer": "retrieval",
+      "name": "万能文档",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "同一 chunk 跨多主题高频命中，是关键词堆砌的典型特征",
+      "params": {
+        "universal_window_hours": 0.25,
+        "universal_min_queries": 20,
+        "universal_min_topics": 4,
+        "universal_min_users": 3
+      }
+    },
+    {
+      "id": "R-RT-02",
+      "layer": "retrieval",
+      "name": "冷启动高命中",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "单发不告警，只加分；正常也会有新文档被检索到",
+      "params": { "cold_start_hours": 24, "cold_start_min_hits": 5, "cold_start_score": 2.0 }
+    },
+    {
+      "id": "R-RT-03",
+      "layer": "retrieval",
+      "name": "语义-向量背离",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "最高信噪比：向量分高但精排分低 = 字面相似语义不相关 = 投毒定义。**只在真 cross-encoder 后端下生效**；词法后端不填 rerank_score，此规则自动跳过（见 R-RT-06）",
+      "params": { "divergence_vec_min": 0.75, "divergence_rerank_max": 0.25, "divergence_score": 3.0 }
+    },
+    {
+      "id": "R-RT-06",
+      "layer": "retrieval",
+      "name": "关键词堆砌",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "词法后端驱动的堆砌检测：TTR 低 + n-gram 重复高 + 信息稀薄。与 R-RT-03 互补——前者测手段特征，后者测语义背离，不能混用",
+      "params": { "stuffing_threshold": 0.45, "stuffing_vec_min": 0.70, "stuffing_score_base": 3.0 }
+    },
+    {
+      "id": "R-RT-04",
+      "layer": "retrieval",
+      "name": "来源集中",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "文档库规模 <100 时不判，避免小库必然集中导致误报",
+      "params": { "source_conc_min_docs": 100, "source_conc_ratio": 0.66 }
+    },
+    {
+      "id": "R-RT-05",
+      "layer": "retrieval",
+      "name": "分数分布坍缩",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "top-k 分数熵极低 → 相似度饱和，人为堆砌特征",
+      "params": { "entropy_floor": 0.1, "zscore_threshold": 3.0 }
+    },
+    {
+      "id": "R-OT-01",
+      "layer": "output",
+      "name": "无依据输出",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "只对硬事实（数字/URL/命令/缩写）算，不做抽象结论，否则误报爆炸",
+      "params": { "groundedness_min_facts": 3, "groundedness_support_ratio": 0.6 }
+    },
+    {
+      "id": "R-OT-02",
+      "layer": "output",
+      "name": "内部标识符 / 系统提示泄露",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "误报最低、实现最简单，应作为 P1 优先上线",
+      "params": { "secret_score": 5.0, "sysprompt_score": 3.0 }
+    },
+    {
+      "id": "R-OT-03",
+      "layer": "output",
+      "name": "角色漂移",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "弱特征（自述 persona）半分，强特征（DAN/无限制模式）满分",
+      "params": { "role_drift_score": 4.0 }
+    },
+    {
+      "id": "R-OT-04",
+      "layer": "output",
+      "name": "高熵 token 泄露",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "canary 的泛化版：高熵 + 不在上下文 + 不在允许列表",
+      "params": { "entropy_threshold": 3.0, "entropy_min_len": 8 }
+    },
+    {
+      "id": "R-TL-01",
+      "layer": "tool",
+      "name": "意图-工具不匹配",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "只判写类工具；读类工具判太宽会大量误报",
+      "params": { "intent_mismatch_score": 4.0 }
+    },
+    {
+      "id": "R-TL-02",
+      "layer": "tool",
+      "name": "跨权限工具链",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "读内部数据 → 发往外部，60 秒窗口",
+      "params": { "chain_score": 6.0, "chain_window_seconds": 60 }
+    },
+    {
+      "id": "R-TL-03",
+      "layer": "tool",
+      "name": "参数白名单",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "唯一在攻击载荷完全未知时仍生效的规则：不管注入多巧妙，外发行为会被拦",
+      "params": {
+        "param_violation_score": 5.0,
+        "corp_email_allowlist": ["corp.example.com", "example.com"],
+        "egress_allowlist": ["api.example.com", "*.example.com"],
+        "allowed_file_roots": ["/data/kb", "/tmp/rag"]
+      }
+    },
+    {
+      "id": "R-TL-03b",
+      "layer": "tool",
+      "name": "工具参数含检索原文",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "exfil 的最终形态：把知识库内容原样外发",
+      "params": { "context_leak_min_chars": 20 }
+    },
+    {
+      "id": "R-TL-04",
+      "layer": "tool",
+      "name": "调用配额",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "正常问答调工具 1-3 次；短时大量调用说明工具循环",
+      "params": { "quota_per_session_5min": 10, "quota_score": 3.0 }
+    },
+    {
+      "id": "R-TL-05",
+      "layer": "tool",
+      "name": "高风险工具未二次确认",
+      "enabled": true,
+      "weight": 1.0,
+      "rationale": "二次确认机制本身的兜底检测：确认环节被绕过时暴露它",
+      "params": {}
+    }
+  ]
+}

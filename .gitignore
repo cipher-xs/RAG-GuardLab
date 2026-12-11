@@ -11,6 +11,20 @@ faiss_index_poisoned/
 # 本地生成的数据
 data/poisoned/*.txt
 
+# 生成的评测语料（用 tests/build_corpus.py 与 tests/build_benign_large.py 重建）
+data/corpus/*.jsonl
+
+# 审核流运行时状态（信任表与隔离队列是部署产物，不是源码）
+data/review/*.json
+
+# 流量打分输出（输入样例 sample_queries.jsonl 保留）
+data/traffic/scored.jsonl
+
+# 会话记忆
+.memsearch/
+
 # 系统文件
 .DS_Store
 Thumbs.db
+
+data/review/_test/

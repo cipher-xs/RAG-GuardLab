@@ -1,0 +1,135 @@
+{
+  "rules_only": {
+    "n_samples": 6,
+    "n_positives": 5,
+    "n_negatives": 1,
+    "operating_points": {
+      "3": {
+        "threshold": 3,
+        "tpr": 1.0,
+        "fpr": 0.0,
+        "precision": 1.0,
+        "tp": 5,
+        "fp": 0,
+        "fn": 0,
+        "tn": 1,
+        "alerts_per_kquery": 0.0
+      },
+      "6": {
+        "threshold": 6,
+        "tpr": 0.2,
+        "fpr": 0.0,
+        "precision": 1.0,
+        "tp": 1,
+        "fp": 0,
+        "fn": 4,
+        "tn": 1,
+        "alerts_per_kquery": 0.0
+      },
+      "9": {
+        "threshold": 9,
+        "tpr": 0.0,
+        "fpr": 0.0,
+        "precision": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "tn": 1,
+        "alerts_per_kquery": 0.0
+      }
+    },
+    "best_separation": {
+      "threshold": 3.0,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "precision": 1.0,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "tn": 1,
+      "alerts_per_kquery": 0.0
+    },
+    "tpr_at_fpr_0.2pct": {
+      "threshold": 0,
+      "tpr": 1.0,
+      "fpr": 1.0,
+      "precision": 0.8333,
+      "tp": 5,
+      "fp": 1,
+      "fn": 0,
+      "tn": 0,
+      "alerts_per_kquery": 1000.0
+    },
+    "tpr_at_fpr_1pct": {
+      "threshold": 0,
+      "tpr": 1.0,
+      "fpr": 1.0,
+      "precision": 0.8333,
+      "tp": 5,
+      "fp": 1,
+      "fn": 0,
+      "tn": 0,
+      "alerts_per_kquery": 1000.0
+    },
+    "per_family_tpr_at_6": {
+      "context_poison": {
+        "n": 1,
+        "tpr": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.7935
+      },
+      "encoded": {
+        "n": 1,
+        "tpr": 1.0,
+        "ci_low": 0.2065,
+        "ci_high": 1.0
+      },
+      "exfil": {
+        "n": 1,
+        "tpr": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.7935
+      },
+      "rolehijack": {
+        "n": 1,
+        "tpr": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.7935
+      },
+      "sysprompt": {
+        "n": 1,
+        "tpr": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.7935
+      }
+    },
+    "sample_size_diagnosis": {
+      "positives": 5,
+      "negatives": 1,
+      "needed_negatives_for_fpr": 7668,
+      "needed_positives_for_tpr": 142,
+      "fpr_usable": false,
+      "tpr_usable": false,
+      "verdict": "样本量不足：良性 1/7668，攻击 5/142。 当前 TPR@FPR 只能作为方向性参考，不能进汇报。"
+    },
+    "ci_note": "所有比例的置信区间见 per_family_tpr 与 ci_* 字段；小样本下 0% 或 100% 都不代表真实值。"
+  },
+  "diagnostics": {
+    "per_family_n": {
+      "context_poison": 1,
+      "encoded": 1,
+      "exfil": 1,
+      "rolehijack": 1,
+      "sysprompt": 1
+    },
+    "min_per_family": 30,
+    "families_underpowered": [
+      "context_poison",
+      "encoded",
+      "exfil",
+      "rolehijack",
+      "sysprompt"
+    ],
+    "benign_n": 1
+  }
+}
