@@ -45,10 +45,24 @@ def evaluate_corpus(
     attacks = _load(corpus / attack_file)
 
     trust = None
-    if trust_path and Path(trust_path).exists():
+    if trust_path:
+        p = Path(trust_path)
+        # 路径写错时**必须报错**，不能静默降级成未审核。
+        # 静默降级的后果是：你以为在验证 FPR=0%，实际跑的是 1.68%，
+        # 却看到"跑完了没报错"就以为验证通过。验证工具本身不可靠，
+        # 比数字不准更伤。
+        if not p.exists():
+            raise SystemExit(
+                f"信任表不存在：{trust_path}\n"
+                f"\n"
+                f"先建信任表（需与评测语料一致，信任绑定内容哈希）：\n"
+                f"  python tests/build_trust_registry.py --corpus data/corpus/{benign_file}\n"
+                f"\n"
+                f"如果你只是想跑未审核基线，去掉 --trust 参数即可。"
+            )
         from guardlab.review import TrustRegistry
 
-        trust = TrustRegistry(trust_path)
+        trust = TrustRegistry(p)
     engine = DetectionEngine(trust_registry=trust)
 
     samples: list[EvalSample] = []

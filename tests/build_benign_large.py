@@ -311,6 +311,12 @@ def main() -> int:
     ap.add_argument("--n", type=int, default=16000, help="目标条数（≥15000 才够估 FPR=0.1%）")
     ap.add_argument("--out", default="data/corpus/benign_large.jsonl")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument(
+        "--skip-attacks",
+        action="store_true",
+        help="不生成 attacks.jsonl。默认会生成——否则照 README 只跑这一条命令的人，"
+        "下一步评测会报「缺少 attacks.jsonl」",
+    )
     args = ap.parse_args()
 
     docs = generate_benign(args.n, args.seed)
@@ -319,6 +325,12 @@ def main() -> int:
     p.write_text(
         "\n".join(json.dumps(d, ensure_ascii=False) for d in docs), encoding="utf-8"
     )
+
+    # 顺带补齐攻击语料。评测需要 benign + attacks 两份，
+    # 而攻击语料原本只有 build_corpus.py 会生成——那一步在 README 的
+    # 大语料路径里没写，导致新人照抄命令后卡在「缺少 attacks.jsonl」。
+    if not args.skip_attacks:
+        _ensure_attacks(p.parent, seed=42)
 
     # 统计
     from collections import Counter
@@ -334,6 +346,32 @@ def main() -> int:
     print("\n  近误报样本占比："
           f"{sum(v for k,v in kinds.items() if k in ('polite','security','tech','support'))/len(docs):.1%}")
     return 0
+
+
+def _ensure_attacks(out_dir: Path, seed: int = 42) -> None:
+    """确保 attacks.jsonl 存在（不存在则调用 build_corpus 的生成器）。
+
+    `seed` 必须与 `build_corpus.py main()` 的默认值（42）一致，
+    否则攻击变体的抽样不同，TPR 会对不上报告里的数字
+    （实测 seed=0 得 90.0%，seed=42 得 93.3%）。
+    """
+    target = out_dir / "attacks.jsonl"
+    if target.exists():
+        print(f"  攻击语料已存在：{target}")
+        return
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import build_corpus  # noqa: PLC0415
+
+        attacks = build_corpus._build_attacks(seed)
+        target.write_text(
+            "\n".join(json.dumps(a, ensure_ascii=False) for a in attacks),
+            encoding="utf-8",
+        )
+        print(f"  攻击语料 {len(attacks)} 条 → {target}（seed={seed}）")
+    except Exception as exc:  # noqa: BLE001
+        print(f"  [警告] 攻击语料生成失败（{type(exc).__name__}: {exc}）")
+        print("         评测前请手动运行：python tests/build_corpus.py")
 
 
 if __name__ == "__main__":

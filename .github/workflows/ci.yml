@@ -53,3 +53,40 @@ jobs:
           assert pt["fpr"] == 0.0, "审核后 FPR 必须为 0"
           assert pt["tpr"] >= 0.90, f"TPR 跌破 90%: {pt['tpr']}"
           PY
+
+  # 大语料 job：README 和报告里的数字全部来自 16,000 条版，
+  # 上面的 2,000 条 job 只证明"流程跑得通"。这个 job 证明"数字可复现"。
+  large-corpus:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build large corpus
+        run: |
+          python tests/build_benign_large.py --n 16000
+          python tests/build_trust_registry.py --corpus data/corpus/benign_large.jsonl
+
+      - name: Eval (untrusted)
+        run: |
+          python -m guardlab.eval.run_corpus_eval \
+            --benign benign_large.jsonl --out /tmp/large_untrusted.json
+
+      - name: Eval (trusted) and assert FPR=0
+        run: |
+          python -m guardlab.eval.run_corpus_eval \
+            --benign benign_large.jsonl \
+            --trust data/review/trust_registry.json \
+            --out /tmp/large_trusted.json
+          python - <<'PY'
+          import json
+          with open("/tmp/large_trusted.json", encoding="utf-8") as f:
+              r = json.load(f)
+          pt = r["benchmark"]["operating_points"]["3"]
+          print(f"large: TPR={pt['tpr']:.1%}  FPR={pt['fpr']:.3%}")
+          assert pt["fpr"] == 0.0, "审核后 FPR 必须为 0"
+          assert pt["tpr"] >= 0.90, f"TPR 跌破 90%: {pt['tpr']}"
+          PY

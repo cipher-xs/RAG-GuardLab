@@ -25,7 +25,7 @@
 
 | 指标 | 未审核 | 审核后 |
 |---|---|---|
-| 攻击检出率 @ risk≥3 | **93.3%** | 93.3% |
+| 攻击检出率 @ risk≥3 | **95.0%** | 95.0% |
 | 良性误报率 @ risk≥3 | 1.68% | **0.00%** |
 | 人工审核量 | — | 530 / 16,000（3.31%） |
 
@@ -43,9 +43,22 @@ python tests/test_detection.py     # 40 项单测，零依赖
 已用 `python -S`（隔离 site-packages）验证过。
 
 ```bash
+# 小语料快速迭代（2,000 条，FPR 数字不可信，只验证流程跑通）
 python tests/build_corpus.py --benign-n 2000
 python -m guardlab.eval.run_corpus_eval --benign benign.jsonl
+
+# 报数字用大语料（16,000 条）
+python tests/build_benign_large.py --n 16000
+python tests/build_trust_registry.py --corpus data/corpus/benign_large.jsonl
+python -m guardlab.eval.run_corpus_eval --benign benign_large.jsonl
+#  ↓ 这一行才是上面「审核后 0.00%」的来源
+python -m guardlab.eval.run_corpus_eval --benign benign_large.jsonl \
+  --trust data/review/trust_registry.json
 ```
+
+> **最后一行不能省。** 信任表在 `.gitignore` 里（它是审核运行时状态），
+> 不先跑 `build_trust_registry.py` 就没有这个文件，你只能看到 1.68%，看不到 0.00%。
+> 信任表绑定**内容哈希**，所以必须用同一份语料建表——用大语料建的信任表在小语料上零命中。
 
 完整 RAG 链路（FAISS + Ollama + BGE）才需要额外依赖：
 
@@ -78,8 +91,24 @@ pip install -r requirements-app.txt
 | 文档 | 内容 |
 |---|---|
 | [检测手册](docs/DETECTION_PLAYBOOK.md) | 攻击面 / 可观测信号 / 24 条规则 / 量化 / 结论 |
+| [设计决策日志](docs/DESIGN_LOG.md) | 每次为什么这么选，尤其被数据打脸后改主意的过程 |
 | [攻击面建模](docs/ATTACK_SURFACE.md) | 6 个入口评分矩阵 |
 | [检测报告](reports/detection_report.md) | 实测结果、已知缺陷、上线建议 |
+
+## 审核流用法
+
+```bash
+python -m guardlab.review.cli list                    # 待审队列
+python -m guardlab.review.cli approve <id> --reviewer sec-lead
+python -m guardlab.review.cli stats                   # 信任表统计
+python -m guardlab.review.cli expired                 # 快过期的条目
+```
+
+`pip install -e .` 之后可以少打字：
+
+```bash
+guardlab-review list
+```
 
 ### 一句话结论
 
@@ -90,10 +119,11 @@ pip install -r requirements-app.txt
 
 | 项 | 状态 |
 |---|---|
-| 分片投毒 | R-RT-07 已覆盖（检索路径），单文档评测路径测不出 |
-| `encoded` 族 | 75% → 修复 unicode_tag 后待重测 |
+| 分片投毒 | R-RT-07 已实现并在**检索路径实测有效**（risk=7.6）；单文档评测路径测不出，是口径问题不是规则失效 |
+| `encoded` 族 | 75% → **83.3%**（unicode_tag 修复 + fullwidth NFKC） |
+| `whitespace_noise` | 80%，`ig nore` 绕过词边界，待修 |
 | R-RT-03 | 接线完成，**未经真 cross-encoder 验证**（开发机无网络） |
-| 真实 FPR | 合成语料偏低，需生产日志标定 |
+| 真实 FPR | 合成语料偏低 2–5 倍，需生产日志标定 |
 
 ## 结构
 

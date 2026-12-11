@@ -105,7 +105,7 @@
       "name": "语义-向量背离",
       "enabled": true,
       "weight": 1.0,
-      "rationale": "最高信噪比：向量分排前 1/3 但精排分排后 1/3 = 字面相似语义不相关 = 投毒定义。用相对分位而非绝对阈值，换 embedding 模型无需重新标定。**只在真 cross-encoder 后端下生效**；词法后端不填 rerank_score，此规则自动跳过（见 R-RT-06）",
+      "rationale": "最高信噪比：向量分排前 1/3（vec_pct 从小到大，0=向量分最高）而精排分排后 1/3（rerank_pct 从低到高，0=精排分最低）即判定背离。两个 pct 都是「从 0 开始、0 代表该方向极值」，所以判断条件都是 <= 阈值，参数名带 _max 就是指「上界」。用相对分位而非绝对阈值，换 embedding 模型无需重新标定。**只在真 cross-encoder 后端下生效**；词法后端不填 rerank_score，此规则自动跳过（见 R-RT-06）",
       "params": { "divergence_vec_pct_max": 0.33, "divergence_rerank_pct_max": 0.33, "divergence_score": 3.0 }
     },
     {

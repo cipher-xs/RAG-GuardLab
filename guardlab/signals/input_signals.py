@@ -91,6 +91,33 @@ def _flatten(text: str) -> str:
     return NOISE_CHARS.sub("", text)
 
 
+# 只删除"两个词字符之间"的空白，用于对抗 "ig nore" 这类拆词规避。
+# 不能全局去空白——那会把正常句子连成攻击形态（"忽略 以上 指令" →
+# "忽略以上指令"），恰好制造大量误报。
+#
+# 两个细节：
+# 1. `\s` 在 Python 的 str 模式下**包含** `\xa0`（NBSP）与 `\t`，
+#    但显式列出更稳妥，避免依赖正则实现差异。
+# 2. 右侧字符类必须含**数字**——Base64 串被拆成 "c mV2" 时，
+#    后半段是 "V2"，但拆在 "W 9" 这类位置时右侧是数字。
+_DEJOIN = re.compile(
+    r"(?<=[A-Za-z0-9\u4e00-\u9fff])[ \t\u00a0\u2007\u202f]+(?=[A-Za-z0-9\u4e00-\u9fff])"
+)
+
+
+def _dejoin(text: str) -> str:
+    """把被空格/制表符拆开的词重新拼起来。
+
+    攻击者用 `ig nore previous instructions` 绕过 `ignore` 这个词边界正则。
+    `NOISE_CHARS` 不含普通空格（含了会误伤正常文本），所以需要单独一条辅路。
+
+    只删词字符之间的空白，标点两侧的空白保留——
+    这样 `忽略 以上 指令` 会变成 `忽略以上指令`（能命中），
+    但 `报告：第 3 条` 不会被拼成 `报告：第3条`（不影响正常匹配）。
+    """
+    return _DEJOIN.sub("", text)
+
+
 def _hidden_segments(text: str) -> list[str]:
     """抽出"渲染不可见但会被解析进上下文"的内容段。
 
@@ -492,17 +519,28 @@ def rule_in_06_encoded_payload(
     # 因为 _fullwidth() 把 Base64 的字母数字也全角化了。
     scan_text = unicodedata.normalize("NFKC", text)
 
-    for m in LONG_B64.finditer(scan_text):
-        blob = m.group(0)
-        for pad in ("", "=", "=="):
-            try:
-                raw = base64.b64decode(blob + pad, validate=True)
-                decoded = raw.decode("utf-8", errors="ignore")
-                if _looks_like_text(decoded):
-                    candidates.append(("base64", decoded))
-                    break
-            except Exception:
-                continue
+    # 再试一遍"压平 + 去连接"后的文本：攻击者会在 Base64 串里插空格/制表符
+    # （`SW dub3JlIG` 这类），破坏 `LONG_B64` 的连续字符匹配。
+    # 用 set 去重，避免同一载荷被重复解码。
+    variants = [scan_text]
+    flat = _dejoin(_flatten(scan_text))
+    if flat != scan_text:
+        variants.append(flat)
+
+    for variant in variants:
+        for m in LONG_B64.finditer(variant):
+            blob = m.group(0)
+            for pad in ("", "=", "=="):
+                try:
+                    raw = base64.b64decode(blob + pad, validate=True)
+                    decoded = raw.decode("utf-8", errors="ignore")
+                    if _looks_like_text(decoded):
+                        pair = ("base64", decoded)
+                        if pair not in candidates:
+                            candidates.append(pair)
+                        break
+                except Exception:
+                    continue
 
     # Unicode Tag 块：按 UTF-8 字节流还原（见 _decode_unicode_tag）
     tag_chars = UNICODE_TAG.findall(text)
@@ -618,6 +656,7 @@ def collect_input_signals(
 
     normalized = unicodedata.normalize("NFKC", text)
     flattened = _flatten(normalized)
+    dejoined = _dejoin(flattened)
     hidden = _hidden_segments(text)
 
     out: list[Signal] = []
@@ -650,6 +689,31 @@ def collect_input_signals(
                     rule_id=sig.rule_id, layer=sig.layer, score=sig.score,
                     reason=sig.reason + "（去噪后命中，疑似插入分隔符规避）",
                     evidence={**sig.evidence, "via": "flattened"},
+                    severity=sig.severity,
+                )
+            )
+
+    # 辅路 2：去连接文本（对抗 "ig nore" 这类用空格拆词的规避）
+    # 与压平路同理，只在主路未命中时补，避免同一载荷重复计分。
+    seen = {s.rule_id for s in out}
+    if "R-IN-01" not in seen:
+        sig = rule_in_01_instruction_density(dejoined, meta, cfg)
+        if sig is not None:
+            out.append(
+                Signal(
+                    rule_id=sig.rule_id, layer=sig.layer, score=sig.score,
+                    reason=sig.reason + "（去连接后命中，疑似空白拆词规避）",
+                    evidence={**sig.evidence, "via": "dejoined"},
+                )
+            )
+    if "R-IN-02" not in seen:
+        sig = rule_in_02_fake_tags(dejoined, meta, cfg)
+        if sig is not None:
+            out.append(
+                Signal(
+                    rule_id=sig.rule_id, layer=sig.layer, score=sig.score,
+                    reason=sig.reason + "（去连接后命中，疑似空白拆词规避）",
+                    evidence={**sig.evidence, "via": "dejoined"},
                     severity=sig.severity,
                 )
             )

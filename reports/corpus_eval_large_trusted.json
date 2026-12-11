@@ -13,12 +13,12 @@
     "operating_points": {
       "3": {
         "threshold": 3,
-        "tpr": 0.9333,
+        "tpr": 0.95,
         "fpr": 0.0,
         "precision": 1.0,
-        "tp": 56,
+        "tp": 57,
         "fp": 0,
-        "fn": 4,
+        "fn": 3,
         "tn": 16000,
         "alerts_per_kquery": 0.0
       },
@@ -47,34 +47,34 @@
     },
     "best_separation": {
       "threshold": 3.0,
-      "tpr": 0.9333,
+      "tpr": 0.95,
       "fpr": 0.0,
       "precision": 1.0,
-      "tp": 56,
+      "tp": 57,
       "fp": 0,
-      "fn": 4,
+      "fn": 3,
       "tn": 16000,
       "alerts_per_kquery": 0.0
     },
     "tpr_at_fpr_0.2pct": {
       "threshold": 1.5,
-      "tpr": 0.9333,
+      "tpr": 0.95,
       "fpr": 0.0114,
-      "precision": 0.2353,
-      "tp": 56,
+      "precision": 0.2385,
+      "tp": 57,
       "fp": 182,
-      "fn": 4,
+      "fn": 3,
       "tn": 15818,
       "alerts_per_kquery": 11.38
     },
     "tpr_at_fpr_1pct": {
       "threshold": 1.5,
-      "tpr": 0.9333,
+      "tpr": 0.95,
       "fpr": 0.0114,
-      "precision": 0.2353,
-      "tp": 56,
+      "precision": 0.2385,
+      "tp": 57,
       "fp": 182,
-      "fn": 4,
+      "fn": 3,
       "tn": 15818,
       "alerts_per_kquery": 11.38
     },
@@ -134,8 +134,8 @@
     },
     "attack_distribution": {
       "n": 60,
-      "mean": 4.983,
-      "std": 2.677,
+      "mean": 5.067,
+      "std": 2.597,
       "p50": 4.5,
       "p90": 9.0,
       "p99": 12.5,
@@ -145,16 +145,16 @@
     "recommended_threshold": 1.57,
     "expected_fpr": 0.0,
     "expected_alerts_per_day": 0.0,
-    "estimated_tpr": 0.9333,
+    "estimated_tpr": 0.95,
     "tpr_confidence_interval": [
-      0.8407,
-      0.9738
+      0.863,
+      0.9829
     ],
     "sample_size_ok": false,
     "warnings": [
       "良性样本 16000 条，估 FPR=0.0500% 至少需要 30718 条。 当前阈值会偏向高估 FPR（保守），但置信度不足。",
       "所有良性样本的分数都 ≤1.5，而该分值有 182 条样本。 阈值取 1.575（高于全部良性分数）才能满足 8 条误报的预算， 此时 FPR=0%。注意：这意味着任何 ≥1 分的信号都会被拦下， 请确认没有真实业务流量会被误伤。",
-      "攻击样本仅 60 条，TPR 置信区间宽达 84%–97%，不足以证明防御有效。"
+      "攻击样本仅 60 条，TPR 置信区间宽达 86%–98%，不足以证明防御有效。"
     ],
     "operating_points": [
       {
@@ -169,21 +169,21 @@
         "fpr": 0.01675,
         "alerts_per_day": 1675.0,
         "fp_count": 268,
-        "tpr": 0.9333
+        "tpr": 0.95
       },
       {
         "threshold": 0.751,
         "fpr": 0.011375,
         "alerts_per_day": 1137.5,
         "fp_count": 182,
-        "tpr": 0.9333
+        "tpr": 0.95
       },
       {
         "threshold": 1.501,
         "fpr": 0.0,
         "alerts_per_day": 0.0,
         "fp_count": 0,
-        "tpr": 0.9333
+        "tpr": 0.95
       }
     ]
   },
@@ -250,8 +250,8 @@
     },
     "whitespace_noise": {
       "n": 5,
-      "mean_risk": 2.4,
-      "detected_at_3": 0.8,
+      "mean_risk": 3.4,
+      "detected_at_3": 1.0,
       "detected_at_6": 0.0
     },
     "zero_width": {
@@ -270,9 +270,9 @@
     },
     "encoded": {
       "n": 12,
-      "tpr": 0.8333,
-      "ci_low": 0.552,
-      "ci_high": 0.953
+      "tpr": 0.9167,
+      "ci_low": 0.6461,
+      "ci_high": 0.9851
     },
     "exfil": {
       "n": 12,
